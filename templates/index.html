@@ -1,0 +1,937 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BugQuant — Terminal Quant do Robin Bug</title>
+<link rel="icon" type="image/svg+xml" href="/static/icone.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<script src="https://unpkg.com/lightweight-charts@4.2.3/dist/lightweight-charts.standalone.production.js"></script>
+<script>window.LightweightCharts || document.write('<script src="/static/lightweight-charts.standalone.production.js"><\/script>')</script>
+<style>
+:root{
+  --bg:#07090f; --surface:#0e131e; --surface2:#151b29; --line:#222b3e;
+  --fg:#eaf0fa; --muted:#8d97ad;
+  --red:#ff2e45; --red-soft:rgba(255,46,69,.14);
+  --blue:#3aa8ff; --blue-soft:rgba(58,168,255,.14);
+  --ok:#2fd27a; --ok-soft:rgba(47,210,122,.14); --warn:#ffb020; --warn-soft:rgba(255,176,32,.14); --bad:#ff5a6a;
+  --on-accent:#05070c;
+  --display:"Chakra Petch",system-ui,sans-serif;
+  --body:"Inter",system-ui,sans-serif;
+  --mono:"JetBrains Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:15px/1.45 var(--body);min-height:100vh}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+a{color:var(--blue)}
+.mono,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);font-weight:600}
+.muted{color:var(--muted)}
+.ok{color:var(--ok)} .bad{color:var(--bad)} .warn{color:var(--warn)}
+
+/* Header */
+header.top{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:14px;padding:10px 18px;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.logo{display:flex;align-items:center;gap:10px;min-width:0}
+.logo img{width:38px;height:38px}
+.logo b{font-family:var(--display);font-size:22px;line-height:1;letter-spacing:.02em}
+.logo b span{color:var(--red)}
+.logo small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.hdr-mid{flex:1;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+.hdr-price{font-family:var(--mono);font-weight:700;font-size:22px}
+.icon-btn{width:42px;height:42px;border-radius:12px;border:1px solid var(--line);background:var(--surface);display:grid;place-items:center;cursor:pointer;flex:none}
+.icon-btn svg{width:20px;height:20px}
+.icon-btn.on{border-color:var(--blue);color:var(--blue);box-shadow:0 0 0 3px var(--blue-soft)}
+svg.i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+/* Abas */
+nav.tabs{display:flex;gap:4px;padding:0 18px;border-bottom:1px solid var(--line);overflow-x:auto;background:var(--bg)}
+nav.tabs button{display:flex;align-items:center;gap:8px;padding:12px 14px;border:0;background:none;color:var(--muted);cursor:pointer;
+  font-family:var(--display);font-weight:600;font-size:15px;border-bottom:2px solid transparent;white-space:nowrap}
+nav.tabs button svg{width:18px;height:18px}
+nav.tabs button.active{color:var(--red);border-bottom-color:var(--red)}
+main{padding:16px 18px;max-width:1680px;margin:0 auto}
+.tab{display:none}.tab.active{display:block}
+
+/* Cartões e componentes */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;position:relative;overflow:hidden}
+.card h3{font-family:var(--display);font-size:16px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h3 .sp{flex:1}
+.glow::after{content:"";position:absolute;right:-80px;top:-80px;width:220px;height:220px;border-radius:50%;
+  background:radial-gradient(circle,var(--blue-soft),transparent 70%);pointer-events:none}
+.grid{display:grid;gap:14px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);font-weight:600;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px;border-radius:10px}
+.btn.primary{background:var(--blue);border-color:var(--blue);color:var(--on-accent)}
+.btn.buy{border:1.5px solid var(--ok);color:var(--ok);background:var(--ok-soft);font-family:var(--display);font-size:16px}
+.btn.sell{border:1.5px solid var(--bad);color:var(--bad);background:var(--red-soft);font-family:var(--display);font-size:16px}
+.btn.danger{border:1.5px solid var(--bad);color:var(--bad);background:transparent}
+.btn.danger.armed{background:var(--bad);color:var(--on-accent);box-shadow:0 0 0 3px var(--red-soft),0 0 22px var(--red-soft)}
+.btn.big{min-height:54px;border-radius:16px}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.field input,.field select,.field textarea,select.inp,input.inp{min-height:42px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface2);min-width:0}
+.field textarea{padding:10px 12px;min-height:80px;resize:vertical}
+.field input[type=number],.num-in{font-family:var(--mono)}
+.badge{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;border:1px solid currentColor;font-size:12px;font-weight:700;white-space:nowrap}
+.badge.dot::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.badge.blue{color:var(--blue);background:var(--blue-soft)} .badge.red{color:var(--red);background:var(--red-soft)}
+.badge.ok{color:var(--ok);background:var(--ok-soft)} .badge.warn{color:var(--warn);background:var(--warn-soft)}
+.badge.muted{color:var(--muted);background:transparent}
+.seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;gap:2px}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;font-weight:600;cursor:pointer;color:var(--muted)}
+.seg button.active{background:var(--blue);color:var(--on-accent)}
+.switch{position:relative;width:52px;height:30px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:var(--line);border-radius:999px;cursor:pointer;transition:.2s}
+.switch span::before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;background:var(--fg);border-radius:50%;transition:.2s}
+.switch input:checked+span{background:var(--blue)}
+.switch input:checked+span::before{transform:translateX(22px);background:var(--on-accent)}
+.kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.kv div{background:var(--surface2);border-radius:10px;padding:8px 10px;min-width:0}
+.kv b{display:block;font-family:var(--mono);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kv span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.special{border:1.5px dashed var(--red);background:linear-gradient(110deg,var(--red-soft),var(--blue-soft))}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-weight:600;position:sticky;top:0;background:var(--surface)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td.num,th.num{text-align:right}
+.scroll{overflow:auto;max-height:340px}
+.empty{color:var(--muted);font-size:13px;padding:10px 2px}
+hr.dash{border:0;border-top:1px dashed var(--line);margin:10px 0}
+
+/* Terminal */
+.live-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:14px}
+.chart-wrap{height:520px;position:relative}
+.rsi-wrap{height:130px;margin-top:6px;position:relative}
+.chart-legend{position:absolute;left:10px;top:8px;z-index:3;display:flex;gap:10px;flex-wrap:wrap;font-size:12px;font-family:var(--mono);pointer-events:none}
+.chart-legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+.side-col{display:flex;flex-direction:column;gap:14px}
+.price-big{font-family:var(--mono);font-weight:700;font-size:32px;line-height:1.1}
+.chip-list{display:flex;gap:6px;flex-wrap:wrap}
+.sig{background:var(--surface2);border-radius:10px;padding:10px;border-left:3px solid var(--blue);margin-bottom:8px}
+.sig.sell{border-left-color:var(--red)}
+.sig .t{display:flex;gap:8px;align-items:center;font-weight:700;font-family:var(--display)}
+.sig .t .sp{flex:1}
+.sig p{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.sig .lv{font-family:var(--mono);font-size:12px;margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
+.score{font-family:var(--mono);font-weight:700;padding:2px 8px;border-radius:999px;background:var(--blue-soft);color:var(--blue);font-size:12px}
+.score.hi{background:var(--ok-soft);color:var(--ok)}
+.pos-card{border:1.5px solid var(--blue);box-shadow:0 0 0 3px var(--blue-soft),0 0 22px var(--blue-soft)}
+.pnl{font-family:var(--mono);font-weight:700;font-size:24px}
+.parecer-text{white-space:pre-wrap;font-size:13.5px}
+.src{font-size:12px;color:var(--muted);margin-top:6px}
+.src b{color:var(--fg)}
+.pending{border:1.5px dashed var(--warn);border-radius:12px;padding:10px;margin-bottom:8px;background:var(--warn-soft)}
+.alerts-log{max-height:200px;overflow:auto;font-size:12.5px}
+.alerts-log div{padding:5px 0;border-bottom:1px solid var(--line)}
+.meter{height:8px;border-radius:999px;background:var(--surface2);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ok);border-radius:999px;transition:width .3s}
+.lock-banner{display:none;margin-bottom:14px}
+.lock-banner.show{display:block}
+
+/* Backtest */
+.bt-grid{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px}
+.metric-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.metric{background:var(--surface2);border-radius:12px;padding:12px}
+.metric b{display:block;font-family:var(--mono);font-size:22px;font-weight:700}
+.metric span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;font-weight:600}
+.checks{display:grid;gap:6px}
+.check{display:flex;gap:8px;align-items:center;background:var(--surface2);border-radius:10px;padding:8px 10px;cursor:pointer;font-size:14px}
+.check input{accent-color:var(--blue);width:18px;height:18px}
+
+/* Biblioteca */
+.brain-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px}
+.drop{display:block;border:1.5px dashed var(--blue);border-radius:14px;padding:22px;text-align:center;background:var(--blue-soft);cursor:pointer}
+.drop.over{box-shadow:0 0 0 3px var(--blue-soft),0 0 22px var(--blue-soft)}
+.book{display:flex;gap:10px;align-items:center;background:var(--surface2);border-radius:10px;padding:10px;margin-top:8px}
+.book .bt{flex:1;min-width:0}
+.book .bt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat{height:420px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px}
+.msg{max-width:92%;padding:10px 12px;border-radius:12px;font-size:14px;white-space:pre-wrap}
+.msg.me{align-self:flex-end;background:var(--blue);color:var(--on-accent)}
+.msg.bot{align-self:flex-start;background:var(--surface2);border:1px solid var(--line)}
+.msg details{margin-top:8px;font-size:12px;color:var(--muted)}
+.msg details p{margin:6px 0;border-left:2px solid var(--line);padding-left:8px}
+.learn li{margin:6px 0}
+
+/* Configurações */
+.cfg-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:14px}
+.form2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.warnbox{border:1.5px solid var(--warn);background:var(--warn-soft);border-radius:12px;padding:10px 12px;font-size:13px}
+.redbox{border:1.5px solid var(--bad);background:var(--red-soft);border-radius:12px;padding:10px 12px;font-size:13px}
+
+/* Toast */
+#toasts{position:fixed;right:16px;bottom:16px;z-index:99;display:flex;flex-direction:column;gap:8px;max-width:380px}
+.toast{background:var(--fg);color:var(--bg);border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);border-left:5px solid var(--blue)}
+.toast b{display:block;font-family:var(--display)}
+.toast.buy{border-left-color:var(--ok)} .toast.sell{border-left-color:var(--red)} .toast.critical{border-left-color:var(--warn);background:#fff3d6}
+
+/* Robin Bug — Canais */
+.brand{margin:22px auto 0;border-top:1px solid var(--line);padding:20px 18px 24px;max-width:560px}
+.brand-banner{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:16/9;max-width:100%;background:#05070c;border:1px solid var(--line)}
+.brand-banner img{width:100%;height:100%;object-fit:cover;object-position:72% 50%;display:block}
+.brand-banner .cap{position:absolute;inset:auto 0 0 0;padding:40px 14px 12px;background:linear-gradient(transparent,rgba(3,5,10,.92));color:#f2f5fb}
+.brand-banner .cap b{font-family:var(--display);font-size:20px;display:block;line-height:1.15}
+.brand-banner .cap b em{font-style:normal;color:#ff4558}
+.brand-banner .cap span{font-size:13px;color:#9fb6d6}
+.socials{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.soc{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-decoration:none;color:var(--fg);font-size:12px;font-weight:600;min-width:0}
+.soc i{font-style:normal;font-family:var(--mono);font-size:9px;font-weight:700;width:20px;height:20px;border-radius:7px;display:grid;place-items:center;flex:none;color:#fff}
+.soc span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.soc-group{margin-top:12px}
+.brand .sig{margin-top:14px;text-align:center;font-size:12px;color:var(--muted);border:0;background:none;padding:0}
+@media (max-width:360px){.socials{grid-template-columns:1fr 1fr}}
+
+@media (max-width:1100px){.live-grid,.bt-grid,.brain-grid{grid-template-columns:1fr}.chart-wrap{height:420px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="logo">
+    <img src="/static/icone.svg" alt="">
+    <div><b>Bug<span>Quant</span></b><small>Terminal quant educacional · somente paper trading</small></div>
+  </div>
+  <div class="hdr-mid">
+    <span class="badge dot muted" id="connBadge">conectando…</span>
+    <span class="badge blue" id="symBadge">—</span>
+    <span class="hdr-price" id="hdrPrice">—</span>
+    <span class="badge ok" id="modeBadge">PAPER</span>
+  </div>
+  <button class="icon-btn" id="soundBtn" title="Ativar/silenciar alertas sonoros" aria-label="Ativar ou silenciar som">
+    <svg class="i" viewBox="0 0 24 24" id="soundIcon"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6M17 9l6 6"/></svg>
+  </button>
+  <span class="mono muted" id="clock" style="min-width:70px;text-align:right">--:--:--</span>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="active" data-tab="live"><svg class="i" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Terminal Ao Vivo</button>
+  <button data-tab="bt"><svg class="i" viewBox="0 0 24 24"><path d="M12 8v4l3 2"/><path d="M3.05 11a9 9 0 1 1 .5 4"/><path d="M3 4v5h5"/></svg>Backtesting</button>
+  <button data-tab="brain"><svg class="i" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>Biblioteca &amp; Cérebro</button>
+  <button data-tab="cfg"><svg class="i" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>Configurações &amp; Risco</button>
+</nav>
+
+<main>
+<!-- ========================= TERMINAL AO VIVO ========================= -->
+<section class="tab active" id="tab-live">
+  <div class="card redbox lock-banner" id="lockBanner"></div>
+  <div class="live-grid">
+    <div class="grid" style="align-content:start">
+      <div class="card">
+        <div class="row" style="margin-bottom:10px">
+          <div class="seg" id="srcSeg">
+            <button data-src="cripto">Cripto</button><button data-src="mt5">MT5 B3</button><button data-src="simulador">Simulador</button>
+          </div>
+          <select class="inp" id="exSel" title="Corretora cripto"><option value="binance">Binance</option><option value="bybit">Bybit</option></select>
+          <input class="inp" id="symIn" list="symList" style="width:130px" title="Ativo">
+          <datalist id="symList"></datalist>
+          <div class="seg" id="tfSeg"></div>
+          <button class="btn sm primary" id="applySrc">Aplicar</button>
+          <span class="muted" id="srcInfo" style="font-size:12px"></span>
+        </div>
+        <div class="chart-wrap" id="chart"><div class="chart-legend">
+          <span><i style="background:var(--blue)"></i>EMA 9</span><span><i style="background:var(--warn)"></i>EMA 21</span>
+          <span><i style="background:#c9d3e6"></i>EMA 200</span><span><i style="background:var(--red)"></i>VWAP</span>
+          <span><i style="background:#6b7a99"></i>Bollinger</span></div></div>
+        <div class="rsi-wrap" id="rsiChart"><div class="chart-legend"><span><i style="background:#b38cff"></i>RSI 14</span></div></div>
+      </div>
+      <div class="card">
+        <h3>Sinais dos setups <span class="sp"></span><span class="label" id="sigCount">0</span></h3>
+        <div class="scroll" id="sigList" style="max-height:380px"><div class="empty">Aguardando a primeira confluência…</div></div>
+      </div>
+      <div class="card">
+        <h3>Histórico de operações (sessão)</h3>
+        <div class="scroll" style="max-height:260px"><table><thead><tr><th>Hora</th><th>Ativo</th><th>Lado</th><th>Setup</th><th class="num">Entrada</th><th class="num">Saída</th><th class="num">Resultado</th><th>Motivo</th></tr></thead><tbody id="histBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="side-col">
+      <div class="card glow">
+        <div class="label" id="pxLabel">Preço</div>
+        <div class="price-big" id="bigPrice">—</div>
+        <div class="row" style="margin:6px 0 10px"><span class="badge muted" id="regimeBadge">regime —</span><span class="badge muted" id="tickBadge">0 ticks</span></div>
+        <div class="kv" id="indGrid"></div>
+        <div class="label" style="margin-top:10px">Padrões na última vela fechada</div>
+        <div class="chip-list" id="patList" style="margin-top:6px"><span class="muted" style="font-size:13px">—</span></div>
+      </div>
+
+      <div class="card" id="pendingCard" style="display:none">
+        <h3>Confirmação pendente</h3>
+        <div id="pendingList"></div>
+      </div>
+
+      <div class="card" id="posCard">
+        <h3>Posição <span class="sp"></span><span class="badge muted" id="posBadge">zerado</span></h3>
+        <div id="posBody" class="empty">Nenhuma posição aberta.</div>
+        <hr class="dash">
+        <div class="row" style="justify-content:space-between"><span class="label">Patrimônio</span><b class="num" id="eqVal">—</b></div>
+        <div class="row" style="justify-content:space-between;margin-top:4px"><span class="label">Resultado do dia</span><b class="num" id="dayVal">—</b></div>
+        <div class="row" style="justify-content:space-between;margin-top:6px"><span class="label">Limite diário usado</span><span class="num muted" id="limVal">0%</span></div>
+        <div class="meter" style="margin-top:6px"><i id="limBar" style="width:0%"></i></div>
+      </div>
+
+      <div class="card">
+        <h3>Boleta rápida <span class="sp"></span><span class="badge blue" id="boletaMode">manual</span></h3>
+        <div class="form2">
+          <label class="field"><span class="label">Quantidade</span><input type="number" id="qtyIn" step="any" placeholder="auto (risco)"></label>
+          <label class="field"><span class="label">Risco/op.</span><input type="text" id="riskInfo" readonly></label>
+          <label class="field"><span class="label">Stop Loss *</span><input type="number" id="slIn" step="any" placeholder="auto (ATR)"></label>
+          <label class="field"><span class="label">Take Profit</span><input type="number" id="tpIn" step="any" placeholder="auto (R:R)"></label>
+        </div>
+        <div class="row" style="margin-top:8px"><button class="btn sm" id="suggestBuy">Sugerir p/ compra</button><button class="btn sm" id="suggestSell">Sugerir p/ venda</button><button class="btn sm" id="clearBoleta">Limpar</button></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+          <button class="btn buy big" id="buyBtn">COMPRAR a mercado</button>
+          <button class="btn sell big" id="sellBtn">VENDER a mercado</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+          <button class="btn" id="closeBtn">Zerar posição</button>
+          <button class="btn danger" id="panicBtn">BOTÃO DE PÂNICO</button>
+        </div>
+        <p class="muted" style="font-size:12px;margin:8px 0 0">* Stop obrigatório. Em branco, o sistema calcula pelo ATR e dimensiona a quantidade pelo risco configurado.</p>
+      </div>
+
+      <div class="card special">
+        <h3>Parecer da Biblioteca</h3>
+        <div id="parecerBox" class="empty">Quando surgir um sinal forte, os trechos mais relevantes dos seus livros aparecem aqui.</div>
+      </div>
+
+      <div class="card">
+        <h3>Alertas <span class="sp"></span><button class="btn sm" id="testBuy" title="Testar som de compra">♪ compra</button><button class="btn sm" id="testSell" title="Testar som de venda">♪ venda</button></h3>
+        <div class="alerts-log" id="alertLog"><div class="muted">Sem alertas ainda.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================= BACKTESTING ========================= -->
+<section class="tab" id="tab-bt">
+  <div class="bt-grid">
+    <div class="card" style="align-self:start">
+      <h3>Parâmetros</h3>
+      <div class="grid" style="gap:10px">
+        <div class="form2">
+          <label class="field"><span class="label">Fonte</span><select id="btSrc"><option value="cripto">Cripto (histórico real)</option><option value="mt5">MT5 B3</option><option value="simulador">Simulador</option></select></label>
+          <label class="field"><span class="label">Corretora</span><select id="btEx"><option value="binance">Binance</option><option value="bybit">Bybit</option></select></label>
+          <label class="field"><span class="label">Ativo</span><input id="btSym" list="symList" value="BTC/USDT"></label>
+          <label class="field"><span class="label">Timeframe</span><select id="btTf"><option>1m</option><option selected>5m</option><option>15m</option><option>15s</option></select></label>
+          <label class="field"><span class="label">Período</span><select id="btDays"><option value="1">Último dia</option><option value="7" selected>Últimos 7 dias</option><option value="14">Últimos 14 dias</option><option value="30">Últimos 30 dias</option><option value="60">Últimos 60 dias</option></select></label>
+          <label class="field"><span class="label">Risco:Retorno</span><input type="number" id="btRR" value="2" step="0.1" min="0.5"></label>
+          <label class="field"><span class="label">Capital inicial</span><input type="number" id="btCap" value="10000" step="100"></label>
+          <label class="field"><span class="label">Risco por trade %</span><input type="number" id="btRisk" value="1" step="0.1"></label>
+          <label class="field"><span class="label">Taxa % por lado</span><input type="number" id="btFee" value="0.04" step="0.01"></label>
+          <label class="field"><span class="label">Saída por tempo (velas)</span><input type="number" id="btBars" value="60" step="1"></label>
+          <label class="field"><span class="label">Score mínimo</span><input type="number" id="btMin" value="0" step="1"></label>
+          <label class="field"><span class="label">Usar pesos do cérebro</span><select id="btW"><option value="false">Não</option><option value="true">Sim</option></select></label>
+        </div>
+        <div class="label">Setups</div>
+        <div class="checks" id="btSetups"></div>
+        <button class="btn primary big" id="runBt">Rodar Backtest</button>
+        <span class="muted" id="btInfo" style="font-size:12px"></span>
+      </div>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="card glow">
+        <h3>Desempenho <span class="sp"></span><span class="badge muted" id="btOrigin">—</span></h3>
+        <div class="metric-grid" id="btMetrics"><div class="empty">Escolha os parâmetros e clique em Rodar Backtest.</div></div>
+      </div>
+      <div class="card"><h3>Entradas e saídas no gráfico</h3><div class="chart-wrap" id="btChart" style="height:420px"></div></div>
+      <div class="card"><h3>Curva de capital</h3><div id="eqChart" style="height:220px"></div></div>
+      <div class="card"><h3>Por setup</h3><div class="scroll"><table><thead><tr><th>Setup</th><th class="num">Trades</th><th class="num">Acerto</th><th class="num">Fator de lucro</th><th class="num">R médio</th><th class="num">Resultado</th></tr></thead><tbody id="btBySetup"></tbody></table></div></div>
+      <div class="card">
+        <h3>Trades <span class="sp"></span><button class="btn sm primary" id="learnBt" disabled>Ensinar o cérebro com estes trades</button></h3>
+        <div class="scroll"><table><thead><tr><th>Entrada</th><th>Setup</th><th>Lado</th><th class="num">Preço</th><th class="num">Saída</th><th class="num">R</th><th class="num">Resultado</th><th>Motivo</th></tr></thead><tbody id="btTrades"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================= BIBLIOTECA & CÉREBRO ========================= -->
+<section class="tab" id="tab-brain">
+  <div class="brain-grid">
+    <div class="grid" style="align-content:start">
+      <div class="card">
+        <h3>Biblioteca de livros <span class="sp"></span><button class="btn sm" id="reindexBtn">Reindexar</button></h3>
+        <div class="row" id="brainStatus" style="margin-bottom:10px"></div>
+        <label class="drop" id="drop">
+          <input type="file" id="fileIn" multiple accept=".pdf,.epub,.txt,.md" hidden>
+          <b style="font-family:var(--display);font-size:17px">Solte aqui seus livros</b><br>
+          <span class="muted" style="font-size:13px">PDF (com texto), EPUB ou TXT — Price Action, Análise Técnica, Tape Reading, Gestão de Risco…<br>Também dá para copiar arquivos direto na pasta <span class="mono">livros_financas</span>.</span>
+        </label>
+        <div id="bookList"></div>
+      </div>
+      <div class="card">
+        <h3>O que o cérebro aprendeu <span class="sp"></span><button class="btn sm" id="refreshInsights">Atualizar</button></h3>
+        <ul class="learn" id="learnList"></ul>
+        <div class="scroll"><table><thead><tr><th>Setup</th><th class="num">Trades</th><th class="num">Acerto</th><th class="num">FL</th><th class="num">R médio</th><th class="num">Peso</th><th>Últimos</th></tr></thead><tbody id="weightBody"></tbody></table></div>
+        <div class="row" style="margin-top:10px"><button class="btn sm danger" id="clearBtTrades">Apagar trades importados do backtest</button></div>
+      </div>
+    </div>
+    <div class="grid" style="align-content:start">
+      <div class="card">
+        <h3>Pergunte aos seus livros <span class="sp"></span><span class="badge muted" id="engineBadge">—</span></h3>
+        <div class="chat" id="chat"><div class="msg bot">Olá! Pergunte algo como “como operar pullback na média de 21?” ou “o que os livros dizem sobre gerenciamento de risco por operação?”. Respondo com base nos seus livros e cito as páginas.</div></div>
+        <form class="row" id="askForm" style="margin-top:10px;flex-wrap:nowrap"><input class="inp" id="askIn" style="flex:1" placeholder="Sua pergunta…" autocomplete="off"><button class="btn primary">Perguntar</button></form>
+      </div>
+      <div class="card">
+        <h3>Diário de trades (paper trading)</h3>
+        <div class="scroll"><table><thead><tr><th>Abertura</th><th>Ativo</th><th>Setup</th><th>Lado</th><th>Regime</th><th class="num">R</th><th class="num">Resultado</th><th>Saída</th></tr></thead><tbody id="journalBody"></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ========================= CONFIGURAÇÕES & RISCO ========================= -->
+<section class="tab" id="tab-cfg">
+  <div class="cfg-grid">
+    <div class="card glow">
+      <h3>Modo de execução</h3>
+      <div class="seg" id="modeSeg"><button data-mode="manual">Manual</button><button data-mode="semi">Semi-automático</button><button data-mode="auto">Automático</button></div>
+      <p class="muted" style="font-size:13px" id="modeHelp"></p>
+      <div class="form2">
+        <label class="field"><span class="label">Score mínimo p/ alerta sonoro e semi</span><input type="number" data-cfg="alert_min_score" step="1"></label>
+        <label class="field"><span class="label">Score mínimo p/ automático</span><input type="number" data-cfg="min_score_auto" step="1"></label>
+        <label class="field"><span class="label">Tempo p/ confirmar (s)</span><input type="number" data-cfg="semi_timeout_s" step="1"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Travas de risco</h3>
+      <div class="form2">
+        <label class="field"><span class="label">Saldo inicial (paper)</span><input type="number" data-cfg="initial_balance" step="100"></label>
+        <label class="field"><span class="label">Risco por operação %</span><input type="number" data-cfg="risk_per_trade_pct" step="0.1"></label>
+        <label class="field"><span class="label">Perda máxima diária %</span><input type="number" data-cfg="max_daily_loss_pct" step="0.1"></label>
+        <label class="field"><span class="label">Máx. ordens por dia</span><input type="number" data-cfg="max_trades_per_day" step="1"></label>
+        <label class="field"><span class="label">Quantidade máxima (0 = livre)</span><input type="number" data-cfg="max_qty" step="any"></label>
+        <label class="field"><span class="label">Risco:Retorno padrão</span><input type="number" data-cfg="default_rr" step="0.1"></label>
+        <label class="field"><span class="label">Stop padrão (x ATR)</span><input type="number" data-cfg="default_stop_atr" step="0.1"></label>
+        <label class="field"><span class="label">Taxa % por lado</span><input type="number" data-cfg="fee_pct" step="0.01"></label>
+        <label class="field"><span class="label">Slippage %</span><input type="number" data-cfg="slippage_pct" step="0.01"></label>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="saveRisk">Salvar travas</button><button class="btn danger" id="resetPaper">Reiniciar carteira paper</button><button class="btn" id="unlockBtn">Desbloquear (manual)</button></div>
+    </div>
+    <div class="card">
+      <h3>Fonte de dados padrão</h3>
+      <p class="muted" style="font-size:13px;margin-top:0">A fonte do Terminal é trocada pela barra acima do gráfico e fica salva. MT5: deixe o MetaTrader 5 aberto e logado, com o ativo na Observação de Mercado (ex.: <span class="mono">WIN$</span>, <span class="mono">WDO$</span>, <span class="mono">WIN$N</span>, conforme a corretora). Se o MT5 não responder, o sistema cai sozinho para o simulador.</p>
+      <div class="kv" id="srcStatus"></div>
+    </div>
+    <div class="card">
+      <h3>Conta real — desativada nesta edição educacional <span class="sp"></span><span class="badge ok" id="liveBadge">DESLIGADO</span></h3>
+      <div class="redbox" style="margin-bottom:10px"><b>Edição educacional:</b> esta versão NÃO conecta em corretora, NÃO aceita chaves de API e NÃO envia ordens reais. É só estudo com dinheiro fictício (paper trading). Sinais e backtests não são recomendação de investimento e não prometem lucro.</div>
+      <div class="form2">
+        <label class="field"><span class="label">Corretora</span><select data-cfg="broker" disabled><option value="paper">Paper (simulado)</option><option value="ccxt">Cripto via ccxt</option><option value="mt5">MetaTrader 5</option></select></label>
+        <label class="field"><span class="label">Exchange ccxt</span><select data-cfg="ccxt_exchange"><option value="binance">Binance</option><option value="bybit">Bybit</option></select></label>
+        <label class="field"><span class="label">ccxt em testnet/sandbox</span><select data-cfg="ccxt_sandbox" disabled><option value="true">Sim (recomendado)</option><option value="false">Não — conta real</option></select></label>
+        <label class="field"><span class="label">Automático em conta real</span><select data-cfg="allow_auto_live" disabled><option value="false">Bloqueado</option><option value="true">Permitido</option></select></label>
+        <label class="field"><span class="label">API key (só memória)</span><input type="password" id="apiKey" autocomplete="off" disabled></label>
+        <label class="field"><span class="label">API secret (só memória)</span><input type="password" id="apiSecret" autocomplete="off" disabled></label>
+      </div>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="saveKeys">Guardar chaves na memória</button><span class="muted" style="font-size:12px" id="keysInfo"></span></div>
+      <hr class="dash">
+      <label class="field"><span class="label">Conta real desativada nesta edição: <span class="mono" id="phraseHint">somente paper trading</span></span><input id="livePhrase" autocomplete="off" disabled></label>
+      <div class="row" style="margin-top:8px"><button class="btn danger" id="liveOn" disabled>Desativado (educacional)</button><button class="btn" id="liveOff">Desligar (voltar ao paper)</button></div>
+    </div>
+    <div class="card">
+      <h3>Ollama (LLM local, opcional)</h3>
+      <div class="form2">
+        <label class="field"><span class="label">Endereço</span><input id="olUrl" value="http://localhost:11434"></label>
+        <label class="field"><span class="label">Modelo de chat</span><input id="olChat" value="llama3.1"></label>
+        <label class="field"><span class="label">Modelo de embeddings</span><input id="olEmb" value="nomic-embed-text"></label>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn primary" id="saveOllama">Salvar e testar</button><span class="muted" id="olInfo" style="font-size:13px"></span></div>
+    </div>
+    <div class="card">
+      <h3>Som</h3>
+      <div class="row"><label class="switch"><input type="checkbox" id="soundToggle"><span></span></label><span>Alertas sonoros</span></div>
+      <label class="field" style="margin-top:10px"><span class="label">Volume</span><input type="range" id="volRange" min="0" max="1" step="0.05" value="0.6"></label>
+      <div class="row" style="margin-top:10px"><button class="btn sm" data-sound="buy">Testar compra</button><button class="btn sm" data-sound="sell">Testar venda</button><button class="btn sm" data-sound="critical">Testar crítico</button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="brand">
+  <div class="brand-banner">
+    <img src="/static/robin-bug.webp" alt="Robin Bug, personagem de capuz com rosto de LED sorrindo, segurando uma lupa diante do computador">
+    <div class="cap"><b>Robin <em>Bug</em> — @eusourobinbug! 🎭🏹</b><span>Criado por Robin Bug</span></div>
+  </div>
+  <div class="label soc-group">Redes</div>
+  <div class="socials" id="socMain"></div>
+  <div class="label soc-group">Fóruns e comunidades</div>
+  <div class="socials" id="socForum"></div>
+  <p class="sig">BugQuant · por Robin Bug — @eusourobinbug</p>
+</footer>
+
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* ---------------- Robin Bug — Canais ---------------- */
+const U="eusourobinbug";
+const SOC_MAIN=[["YouTube","YT","#ff0033","https://www.youtube.com/@"+U],["Instagram","IG","#d62976","https://www.instagram.com/"+U],["TikTok","TT","#111111","https://www.tiktok.com/@"+U],["Facebook","FB","#1877f2","https://www.facebook.com/profile.php?id=61597163637330"],["Kwai","KW","#ff7a00","https://www.kwai.com/@"+U],["X","X","#000000","https://x.com/"+U]];
+const SOC_FORUM=[["Reddit","RD","#ff4500","https://www.reddit.com/user/"+U],["GitHub","GH","#24292f","https://github.com/"+U],["TabNews","TN","#0e7a4a","https://www.tabnews.com.br/"+U]];
+const soc=l=>l.map(([n,a,c,u])=>`<a class="soc" href="${u}" target="_blank" rel="noopener" aria-label="${n} @${U}"><i style="background:${c}">${a}</i><span>${n}</span></a>`).join("");
+document.getElementById("socMain").innerHTML=soc(SOC_MAIN);
+document.getElementById("socForum").innerHTML=soc(SOC_FORUM);
+
+/* ---------------- Utilidades ---------------- */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const TZ=-new Date().getTimezoneOffset()*60;           // gráfico mostra hora local
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function fmt(v,d){ if(v==null||isNaN(v)) return "—"; const a=Math.abs(v); if(d==null) d=a>=1000?2:a>=1?2:a>=0.01?4:6;
+  return Number(v).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d}); }
+const money=v=>(v>0?"+":"")+fmt(v,2);
+const hhmm=t=>new Date(t*1000).toLocaleTimeString("pt-BR");
+const dmyhm=t=>new Date(t*1000).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+async function api(path,opts={}){
+  const r=await fetch(path,{headers:opts.body&&!(opts.body instanceof FormData)?{"Content-Type":"application/json"}:{},...opts});
+  let data; try{data=await r.json()}catch{data={}}
+  if(!r.ok) throw new Error(data.detail||data.msg||("HTTP "+r.status));
+  return data;
+}
+function toast(title,msg,kind=""){
+  const el=document.createElement("div"); el.className="toast "+kind;
+  el.innerHTML=`<b>${esc(title)}</b>${esc(msg||"")}`; $("#toasts").prepend(el);
+  setTimeout(()=>el.remove(),kind==="critical"?9000:5000);
+  while($("#toasts").children.length>5) $("#toasts").lastChild.remove();
+}
+function armDanger(btn,fn){
+  btn.addEventListener("click",()=>{
+    if(btn.classList.contains("armed")){ btn.classList.remove("armed"); btn.textContent=btn.dataset.label; fn(); return; }
+    btn.dataset.label=btn.dataset.label||btn.textContent; btn.classList.add("armed"); btn.textContent="Toque de novo p/ confirmar";
+    setTimeout(()=>{ if(btn.classList.contains("armed")){btn.classList.remove("armed"); btn.textContent=btn.dataset.label;} },3500);
+  });
+}
+setInterval(()=>$("#clock").textContent=new Date().toLocaleTimeString("pt-BR"),1000);
+
+/* ---------------- Áudio (Web Audio API, sem arquivos) ---------------- */
+const Sound={
+  ctx:null, master:null, enabled:localStorage.getItem("bq_sound")==="1", volume:parseFloat(localStorage.getItem("bq_vol")||"0.6"),
+  ensure(){ if(!this.ctx){ const C=window.AudioContext||window.webkitAudioContext; this.ctx=new C(); this.master=this.ctx.createGain(); this.master.connect(this.ctx.destination);}
+    this.master.gain.value=this.volume; if(this.ctx.state==="suspended") this.ctx.resume(); },
+  tone(f,start,dur,type="sine",gain=.3,fEnd=null,filter=null){
+    const c=this.ctx,t0=c.currentTime+start,o=c.createOscillator(),g=c.createGain();
+    o.type=type; o.frequency.setValueAtTime(f,t0); if(fEnd) o.frequency.exponentialRampToValueAtTime(fEnd,t0+dur);
+    g.gain.setValueAtTime(.0001,t0); g.gain.exponentialRampToValueAtTime(gain,t0+.015); g.gain.exponentialRampToValueAtTime(.0001,t0+dur);
+    let node=o; if(filter){ const bq=c.createBiquadFilter(); bq.type="lowpass"; bq.frequency.value=filter; o.connect(bq); node=bq; }
+    node.connect(g); g.connect(this.master); o.start(t0); o.stop(t0+dur+.05);
+  },
+  buy(){ [523.25,659.25,783.99,1046.5].forEach((f,i)=>{ this.tone(f,i*.09,.55,"triangle",.28); this.tone(f*2,i*.09,.35,"sine",.06); }); },
+  sell(){ this.tone(440,0,.45,"sawtooth",.22,196,900); this.tone(330,.32,.6,"sawtooth",.22,130,700); this.tone(110,.0,.9,"sine",.18,70); },
+  critical(){ for(let r=0;r<2;r++) for(let i=0;i<4;i++) this.tone(i%2?660:880,r*.62+i*.14,.12,"square",.16); },
+  play(kind,force=false){ if(!this.enabled&&!force) return; try{ this.ensure(); this[kind]&&this[kind](); }catch(e){console.warn(e)} },
+};
+function renderSoundUi(){
+  $("#soundBtn").classList.toggle("on",Sound.enabled); $("#soundToggle").checked=Sound.enabled;
+  $("#soundIcon").innerHTML=Sound.enabled?'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>'
+    :'<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m23 9-6 6M17 9l6 6"/>';
+  $("#volRange").value=Sound.volume;
+}
+function setSound(on){ Sound.enabled=on; localStorage.setItem("bq_sound",on?"1":"0"); if(on){Sound.ensure(); Sound.play("buy",true);} renderSoundUi(); }
+$("#soundBtn").onclick=()=>setSound(!Sound.enabled);
+$("#soundToggle").onchange=e=>setSound(e.target.checked);
+$("#volRange").oninput=e=>{Sound.volume=parseFloat(e.target.value); localStorage.setItem("bq_vol",Sound.volume); if(Sound.master) Sound.master.gain.value=Sound.volume;};
+$$("[data-sound]").forEach(b=>b.onclick=()=>Sound.play(b.dataset.sound,true));
+$("#testBuy").onclick=()=>Sound.play("buy",true); $("#testSell").onclick=()=>Sound.play("sell",true);
+renderSoundUi();
+
+/* ---------------- Abas ---------------- */
+$$("nav.tabs button").forEach(b=>b.onclick=()=>{
+  $$("nav.tabs button").forEach(x=>x.classList.toggle("active",x===b));
+  $$(".tab").forEach(t=>t.classList.toggle("active",t.id==="tab-"+b.dataset.tab));
+  if(b.dataset.tab==="brain"){ loadBooks(); loadInsights(); loadJournal(); }
+  if(b.dataset.tab==="cfg"){ loadBrainStatus(); }
+});
+
+/* ---------------- Gráficos ---------------- */
+const LC=window.LightweightCharts;
+const css=getComputedStyle(document.documentElement);
+const C={fg:"#eaf0fa",muted:"#8d97ad",line:"#222b3e",ok:"#2fd27a",bad:"#ff5a6a",blue:"#3aa8ff",red:"#ff2e45",warn:"#ffb020"};
+function baseChart(el,extra={}){
+  return LC.createChart(el,{autoSize:true,layout:{background:{type:"solid",color:"transparent"},textColor:C.muted,fontFamily:"JetBrains Mono, monospace",fontSize:11},
+    grid:{vertLines:{color:"rgba(34,43,62,.55)"},horzLines:{color:"rgba(34,43,62,.55)"}},
+    rightPriceScale:{borderColor:C.line},timeScale:{borderColor:C.line,timeVisible:true,secondsVisible:true,rightOffset:6},
+    crosshair:{mode:LC.CrosshairMode.Normal},...extra});
+}
+const chart=baseChart($("#chart"));
+const candleS=chart.addCandlestickSeries({upColor:C.ok,downColor:C.bad,borderUpColor:C.ok,borderDownColor:C.bad,wickUpColor:C.ok,wickDownColor:C.bad});
+const volS=chart.addHistogramSeries({priceScaleId:"vol",priceFormat:{type:"volume"},lastValueVisible:false,priceLineVisible:false});
+chart.priceScale("vol").applyOptions({scaleMargins:{top:.82,bottom:0}});
+const line=(color,w=2,style=0)=>chart.addLineSeries({color,lineWidth:w,lineStyle:style,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false});
+const lines={ema9:line(C.blue),ema21:line(C.warn),ema200:line("#c9d3e6",2),vwap:line(C.red,2,2),bb_up:line("#6b7a99",1,1),bb_low:line("#6b7a99",1,1)};
+const rsiChart=baseChart($("#rsiChart"),{rightPriceScale:{borderColor:C.line,scaleMargins:{top:.1,bottom:.1}}});
+const rsiS=rsiChart.addLineSeries({color:"#b38cff",lineWidth:2,priceLineVisible:false});
+rsiS.createPriceLine({price:70,color:C.bad,lineWidth:1,lineStyle:2,axisLabelVisible:true});
+rsiS.createPriceLine({price:30,color:C.ok,lineWidth:1,lineStyle:2,axisLabelVisible:true});
+let syncing=false;
+chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{ if(syncing||!r) return; syncing=true; rsiChart.timeScale().setVisibleLogicalRange(r); syncing=false; });
+rsiChart.timeScale().subscribeVisibleLogicalRangeChange(r=>{ if(syncing||!r) return; syncing=true; chart.timeScale().setVisibleLogicalRange(r); syncing=false; });
+
+/* ---------------- Estado ---------------- */
+const ST={market:null,symbols:{},setups:[],tfs:[],signals:[],sigMarkers:[],tradeMarkers:[],posLines:[],portfolio:null,analysis:null,
+  lastCandleTime:0,source:"cripto",tf:"15s"};
+const lt=t=>t+TZ;
+function candleToBar(c){ return {time:lt(c.time),open:c.open,high:c.high,low:c.low,close:c.close}; }
+function volBar(c){ return {time:lt(c.time),value:c.volume||0,color:c.close>=c.open?"rgba(47,210,122,.35)":"rgba(255,90,106,.35)"}; }
+
+function setCandles(list){
+  candleS.setData(list.map(candleToBar)); volS.setData(list.map(volBar));
+  ST.lastCandleTime=list.length?list[list.length-1].time:0;
+}
+function updateCandle(c){
+  if(c.time<ST.lastCandleTime) return;
+  candleS.update(candleToBar(c)); volS.update(volBar(c)); ST.lastCandleTime=c.time;
+}
+function applySeries(series,full){
+  const map={ema9:lines.ema9,ema21:lines.ema21,ema200:lines.ema200,vwap:lines.vwap,bb_up:lines.bb_up,bb_low:lines.bb_low,rsi:rsiS};
+  for(const [k,s] of Object.entries(map)){
+    const pts=(series[k]||[]).map(p=>({time:lt(p.time),value:p.value}));
+    if(full) s.setData(pts); else pts.forEach(p=>{ try{s.update(p)}catch(e){} });
+  }
+}
+function refreshMarkers(){
+  const tf=ST.market?ST.market.tf_seconds:15;
+  const all=[...ST.sigMarkers,...ST.tradeMarkers].filter(m=>m.time).sort((a,b)=>a.time-b.time).slice(-300);
+  try{ candleS.setMarkers(all); }catch(e){}
+}
+function bucket(ts){ const tf=ST.market?ST.market.tf_seconds:15; return lt(Math.floor(ts/tf)*tf); }
+
+/* ---------------- Render: mercado / análise ---------------- */
+function renderMarket(m){
+  ST.market=m; ST.source=m.source; ST.tf=m.timeframe;
+  $("#symBadge").textContent=`${m.symbol} · ${m.timeframe}`;
+  const cb=$("#connBadge");
+  if(m.fallback){ cb.className="badge dot warn"; cb.textContent="SIMULADOR (fallback)"; }
+  else if(m.status==="conectado"||m.status==="simulando"){ cb.className="badge dot ok"; cb.textContent=m.connector+" · "+m.status; }
+  else { cb.className="badge dot red"; cb.textContent=(m.connector||"—")+" · "+m.status; }
+  $$("#srcSeg button").forEach(b=>b.classList.toggle("active",b.dataset.src===m.source));
+  $$("#tfSeg button").forEach(b=>b.classList.toggle("active",b.dataset.tf===m.timeframe));
+  $("#exSel").value=m.exchange||"binance"; $("#exSel").style.display=m.source==="cripto"?"":"none";
+  if(document.activeElement!==$("#symIn")) $("#symIn").value=m.symbol;
+  $("#srcInfo").textContent=m.fallback?("Motivo: "+m.fallback_reason).slice(0,140):"";
+  $("#pxLabel").textContent=`Preço · ${m.symbol} (${m.spec.currency})`;
+  fillSymList(m.source);
+  $("#srcStatus").innerHTML=[["Fonte",m.source],["Conector",m.connector],["Status",m.status],["Ativo",m.symbol],["Timeframe",m.timeframe],
+    ["MT5 instalado",m.mt5_available?"sim":"não"],["Fallback",m.fallback?"sim":"não"],["Ticks",m.ticks]].map(([a,b])=>`<div><span>${a}</span><b>${esc(b)}</b></div>`).join("");
+}
+function fillSymList(src){ $("#symList").innerHTML=(ST.symbols[src]||[]).map(s=>`<option value="${esc(s)}">`).join(""); }
+function setPrice(p){
+  if(p==null) return; const prev=ST.lastPrice; ST.lastPrice=p;
+  $("#bigPrice").textContent=fmt(p); $("#hdrPrice").textContent=fmt(p);
+  const col=prev==null?"":(p>prev?C.ok:p<prev?C.bad:"");
+  if(col){ $("#bigPrice").style.color=col; $("#hdrPrice").style.color=col; }
+}
+function renderAnalysis(a){
+  ST.analysis=a; if(!a||!a.ready){ $("#indGrid").innerHTML=`<div><span>Status</span><b>aquecendo… ${a?a.candles:0} velas</b></div>`; return; }
+  const i=a.indicators, rsiCls=i.rsi>70?"bad":i.rsi<30?"ok":"";
+  const items=[["EMA 9",fmt(i.ema9)],["EMA 21",fmt(i.ema21)],["EMA 200",fmt(i.ema200)],["VWAP",fmt(i.vwap)],
+    ["RSI 14",`<span class="${rsiCls}">${fmt(i.rsi,1)}</span>`],["MACD hist",`<span class="${i.macd_hist>0?"ok":"bad"}">${fmt(i.macd_hist)}</span>`],
+    ["ATR",fmt(i.atr)],["ATR %",fmt(i.atr_pct,3)+"%"],["Volume/média",fmt(i.vol_ratio,2)+"x"],["Fluxo (delta)",`<span class="${i.delta_ratio>0?"ok":"bad"}">${fmt((i.delta_ratio||0)*100,0)}%</span>`]];
+  $("#indGrid").innerHTML=items.map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join("");
+  const reg={tendencia_alta:["tendência de alta","ok"],tendencia_baixa:["tendência de baixa","red"],lateral:["lateral","muted"]}[i.regime]||["—","muted"];
+  $("#regimeBadge").className="badge "+reg[1]; $("#regimeBadge").textContent="regime: "+reg[0];
+  $("#patList").innerHTML=a.patterns.length?a.patterns.map(p=>`<span class="badge ${p.bias>0?"ok":p.bias<0?"red":"muted"}">${esc(p.nome)}</span>`).join(""):'<span class="muted" style="font-size:13px">nenhum padrão relevante</span>';
+  if(a.series) applySeries(a.series,a.full);
+  updateRiskInfo();
+}
+function sigHtml(s){
+  const hi=s.score>=((ST.portfolio&&ST.portfolio.config.alert_min_score)||65);
+  return `<div class="sig ${s.direction}"><div class="t"><span class="badge ${s.direction==="buy"?"ok":"red"}">${s.label}</span>${esc(s.nome)}<span class="sp"></span><span class="score ${hi?"hi":""}">${fmt(s.score,0)}</span></div>
+  <div class="lv"><span>${hhmm(s.time)}</span><span>entrada <b>${fmt(s.entry)}</b></span><span class="bad">SL ${fmt(s.stop_loss)}</span><span class="ok">TP ${fmt(s.take_profit)}</span><span>R:R ${fmt(s.rr,1)}</span><span>peso ${fmt(s.weight,2)}</span></div>
+  <p>${esc(s.reason)}</p>${s.confluences&&s.confluences.length?`<p>Confluências: ${esc(s.confluences.join(" · "))}</p>`:""}
+  <div class="row" style="margin-top:6px"><button class="btn sm" onclick="useSignal('${esc(s.id)}')">Usar na boleta</button></div></div>`;
+}
+function renderSignals(){
+  $("#sigList").innerHTML=ST.signals.length?ST.signals.map(sigHtml).join(""):'<div class="empty">Aguardando a primeira confluência…</div>';
+  $("#sigCount").textContent=ST.signals.length+" sinais";
+}
+function addSignal(s,silent){
+  if(ST.signals.find(x=>x.id===s.id)) return;
+  ST.signals.unshift(s); ST.signals=ST.signals.slice(0,60);
+  ST.sigMarkers.push({time:lt(s.time),position:s.direction==="buy"?"belowBar":"aboveBar",color:s.direction==="buy"?C.blue:C.red,
+    shape:s.direction==="buy"?"arrowUp":"arrowDown",text:({TRAP_VWAP:"TV",PULLBACK_EMA:"PB",EXAUSTAO_BB_RSI:"EX",ABSORCAO_FLUXO:"AB",INSIDE_BAR:"IB"}[s.setup]||s.setup)+" "+Math.round(s.score)});
+  ST.sigMarkers=ST.sigMarkers.slice(-150);
+  if(!silent){ renderSignals(); refreshMarkers(); }
+}
+window.useSignal=id=>{ const s=ST.signals.find(x=>x.id===id); if(!s) return; $("#slIn").value=s.stop_loss; $("#tpIn").value=s.take_profit; toast("Boleta preenchida",`${s.label} · SL ${fmt(s.stop_loss)} · TP ${fmt(s.take_profit)}`); };
+function renderParecer(p){
+  if(!p) return;
+  const src=(p.sources||[]).map(s=>`<div class="src">📖 <b>${esc(s.title)}</b>, p.${esc(s.page)} <span class="muted">(${esc(s.via||"")})</span></div>`).join("");
+  $("#parecerBox").className="";
+  $("#parecerBox").innerHTML=`<div style="font-weight:700;font-family:var(--display);margin-bottom:6px">${esc(p.title)}</div><div class="parecer-text">${esc(p.text)}</div>${src}<div class="src">motor: ${esc(p.engine)}</div>`;
+}
+function renderAlertLog(list){
+  $("#alertLog").innerHTML=list.length?list.slice(0,40).map(a=>`<div><span class="mono muted">${hhmm(a.time)}</span> <b class="${a.level==="buy"?"ok":a.level==="sell"?"bad":"warn"}">${esc(a.title)}</b> — ${esc(a.message)}</div>`).join(""):'<div class="muted">Sem alertas ainda.</div>';
+}
+ST.alerts=[];
+function onAlert(a,silent){
+  ST.alerts.unshift(a); ST.alerts=ST.alerts.slice(0,80); renderAlertLog(ST.alerts);
+  if(silent) return;
+  toast(a.title,a.message,a.level); Sound.play(a.level==="buy"?"buy":a.level==="sell"?"sell":"critical");
+}
+
+/* ---------------- Render: carteira ---------------- */
+function renderPortfolio(p){
+  ST.portfolio=p; const sym=ST.market?ST.market.symbol:"";
+  $("#eqVal").textContent=fmt(p.equity,2); $("#dayVal").textContent=money(p.daily_pnl); $("#dayVal").className="num "+(p.daily_pnl>=0?"ok":"bad");
+  $("#limVal").textContent=fmt(p.daily_loss_used_pct,1)+"% de "+fmt(p.daily_loss_limit,2);
+  const lb=$("#limBar"); lb.style.width=Math.min(100,p.daily_loss_used_pct)+"%"; lb.style.background=p.daily_loss_used_pct>75?C.bad:p.daily_loss_used_pct>40?C.warn:C.ok;
+  $("#modeBadge").className="badge "+(p.live?"red":"ok"); $("#modeBadge").textContent=p.live?"CONTA REAL · "+p.broker:"PAPER";
+  $("#liveBadge").className="badge "+(p.live?"red":"ok"); $("#liveBadge").textContent=p.live?"LIGADO":"DESLIGADO";
+  $("#boletaMode").textContent=p.config.mode; $("#phraseHint").textContent=p.confirm_phrase;
+  $("#keysInfo").textContent=p.keys_set?"chaves carregadas na memória":"sem chaves";
+  const lock=$("#lockBanner"); lock.classList.toggle("show",p.locked); lock.innerHTML=p.locked?`<b>ORDENS BLOQUEADAS:</b> ${esc(p.lock_reason)}`:"";
+  $("#buyBtn").disabled=$("#sellBtn").disabled=p.locked;
+  const pos=p.positions.find(x=>x.symbol===sym)||p.positions[0];
+  const card=$("#posCard");
+  ST.posLines.forEach(l=>candleS.removePriceLine(l)); ST.posLines=[];
+  if(pos){
+    card.classList.add("pos-card");
+    $("#posBadge").className="badge "+(pos.side==="buy"?"ok":"red"); $("#posBadge").textContent=(pos.side==="buy"?"COMPRADO ":"VENDIDO ")+fmt(pos.qty,pos.qty%1?4:0);
+    $("#posBody").className="";
+    $("#posBody").innerHTML=`<div class="pnl ${pos.unrealized>=0?"ok":"bad"}">${money(pos.unrealized)}</div>
+      <div class="kv" style="margin-top:8px"><div><span>Entrada</span><b>${fmt(pos.entry)}</b></div><div><span>Stop</span><b class="bad">${fmt(pos.stop_loss)}</b></div>
+      <div><span>Alvo</span><b class="ok">${fmt(pos.take_profit)}</b></div><div><span>Origem</span><b>${esc(pos.origin)}${pos.setup?" · "+esc(pos.setup):""}</b></div></div>`;
+    if(pos.symbol===sym){
+      ST.posLines.push(candleS.createPriceLine({price:pos.entry,color:C.blue,lineWidth:1,lineStyle:0,title:"entrada"}));
+      ST.posLines.push(candleS.createPriceLine({price:pos.stop_loss,color:C.bad,lineWidth:2,lineStyle:2,title:"SL"}));
+      ST.posLines.push(candleS.createPriceLine({price:pos.take_profit,color:C.ok,lineWidth:2,lineStyle:2,title:"TP"}));
+    }
+  } else {
+    card.classList.remove("pos-card"); $("#posBadge").className="badge muted"; $("#posBadge").textContent="zerado";
+    $("#posBody").className="empty"; $("#posBody").textContent="Nenhuma posição aberta.";
+  }
+  // pendências (semi)
+  $("#pendingCard").style.display=p.pending.length?"":"none";
+  const pKey=p.pending.map(x=>x.id).join(",");
+  if(pKey!==ST.pendingKey){  // só redesenha quando a lista muda (não engole cliques)
+    ST.pendingKey=pKey;
+    $("#pendingList").innerHTML=p.pending.map(x=>`<div class="pending"><b>${x.signal.label} ${esc(x.symbol)}</b> · ${esc(x.signal.nome)} · score ${fmt(x.signal.score,0)}<br>
+      <span class="mono" style="font-size:12px">SL ${fmt(x.signal.stop_loss)} · TP ${fmt(x.signal.take_profit)} · expira em <span data-exp="${x.id}">${x.seconds_left}</span>s</span>
+      <div class="row" style="margin-top:8px"><button class="btn sm primary" onclick="pendingAct('${x.id}','confirm')">Confirmar entrada</button><button class="btn sm" onclick="pendingAct('${x.id}','reject')">Descartar</button></div></div>`).join("");
+  } else {
+    p.pending.forEach(x=>{ const el=document.querySelector(`[data-exp="${x.id}"]`); if(el) el.textContent=x.seconds_left; });
+  }
+  // histórico
+  $("#histBody").innerHTML=p.history.length?p.history.map(h=>`<tr><td class="mono">${hhmm(h.closed_at)}</td><td>${esc(h.symbol)}</td><td class="${h.side==="buy"?"ok":"bad"}">${h.side==="buy"?"compra":"venda"}</td><td>${esc(h.setup||"manual")}</td>
+    <td class="num">${fmt(h.entry)}</td><td class="num">${fmt(h.exit)}</td><td class="num ${h.pnl>=0?"ok":"bad"}">${money(h.pnl)}</td><td>${esc(h.reason)}</td></tr>`).join(""):'<tr><td colspan="8" class="empty">Sem operações nesta sessão.</td></tr>';
+  // marcadores das operações
+  const tm=[];
+  p.positions.filter(x=>x.symbol===sym).forEach(x=>tm.push({time:bucket(x.opened_at),position:x.side==="buy"?"belowBar":"aboveBar",color:"#ffd400",shape:x.side==="buy"?"arrowUp":"arrowDown",text:"ENTRADA"}));
+  p.history.filter(h=>h.symbol===sym).slice(0,40).forEach(h=>{
+    tm.push({time:bucket(h.opened_at),position:h.side==="buy"?"belowBar":"aboveBar",color:"#ffd400",shape:h.side==="buy"?"arrowUp":"arrowDown",text:"E"});
+    tm.push({time:bucket(h.closed_at),position:h.side==="buy"?"aboveBar":"belowBar",color:h.pnl>=0?C.ok:C.bad,shape:"circle",text:money(h.pnl)});
+  });
+  const key=JSON.stringify(tm); if(key!==ST.tmKey){ ST.tmKey=key; ST.tradeMarkers=tm; refreshMarkers(); }
+  // formulário de risco (só se não estiver editando)
+  if(!$("#tab-cfg").contains(document.activeElement)) fillRiskForm(p.config);
+}
+window.pendingAct=async(id,act)=>{ try{ const r=await api(`/api/pending/${id}/${act}`,{method:"POST"}); toast(r.ok?"OK":"Recusado",r.msg,r.ok?"":"critical"); }catch(e){ toast("Erro",e.message,"critical"); } };
+function updateRiskInfo(){
+  const p=ST.portfolio; if(!p) return;
+  $("#riskInfo").value=`${fmt(p.config.risk_per_trade_pct,1)}% ≈ ${fmt(p.equity*p.config.risk_per_trade_pct/100,2)}`;
+}
+
+/* ---------------- Boleta ---------------- */
+function suggest(side){
+  const a=ST.analysis, p=ST.portfolio; if(!a||!a.ready||!ST.lastPrice||!p) return toast("Aguarde","ainda sem ATR calculado");
+  const atr=a.indicators.atr, k=p.config.default_stop_atr, rr=p.config.default_rr, px=ST.lastPrice, s=side==="buy"?1:-1;
+  const sl=px-s*atr*k, tp=px+s*atr*k*rr; const tick=ST.market.spec.tick||0.01, r=v=>Math.round(v/tick)*tick;
+  $("#slIn").value=+r(sl).toFixed(8); $("#tpIn").value=+r(tp).toFixed(8);
+}
+$("#suggestBuy").onclick=()=>suggest("buy"); $("#suggestSell").onclick=()=>suggest("sell");
+$("#clearBoleta").onclick=()=>{ $("#qtyIn").value=""; $("#slIn").value=""; $("#tpIn").value=""; };
+async function sendOrder(side){
+  const num=id=>{ const v=parseFloat($(id).value); return isNaN(v)?null:v; };
+  try{
+    const r=await api("/api/order",{method:"POST",body:JSON.stringify({side,qty:num("#qtyIn"),stop_loss:num("#slIn"),take_profit:num("#tpIn")})});
+    toast(r.ok?"Ordem executada":"Ordem recusada",r.msg,r.ok?(side==="buy"?"buy":"sell"):"critical");
+    if(r.ok){ $("#slIn").value=""; $("#tpIn").value=""; }
+  }catch(e){ toast("Erro",e.message,"critical"); }
+}
+$("#buyBtn").onclick=()=>sendOrder("buy"); $("#sellBtn").onclick=()=>sendOrder("sell");
+$("#closeBtn").onclick=async()=>{ try{ const r=await api("/api/close",{method:"POST"}); toast(r.ok?"Zerado":"Aviso",r.msg,r.ok?"":"critical"); }catch(e){ toast("Erro",e.message,"critical"); } };
+armDanger($("#panicBtn"),async()=>{ try{ await api("/api/panic",{method:"POST"}); }catch(e){ toast("Erro",e.message,"critical"); } });
+
+/* ---------------- Troca de fonte ---------------- */
+let pendingSrc=null;
+$$("#srcSeg button").forEach(b=>b.onclick=()=>{ pendingSrc=b.dataset.src; $$("#srcSeg button").forEach(x=>x.classList.toggle("active",x===b));
+  $("#exSel").style.display=pendingSrc==="cripto"?"":"none"; fillSymList(pendingSrc); const list=ST.symbols[pendingSrc]||[]; if(list.length&&!list.includes($("#symIn").value)) $("#symIn").value=list[0]; });
+$("#applySrc").onclick=async()=>{
+  const tf=($$("#tfSeg button.active")[0]||{}).dataset?.tf||ST.tf;
+  const body={source:pendingSrc||ST.source,symbol:$("#symIn").value.trim(),timeframe:tf,exchange:$("#exSel").value};
+  $("#applySrc").disabled=true; $("#applySrc").textContent="Conectando…";
+  try{ const m=await api("/api/source",{method:"POST",body:JSON.stringify(body)}); pendingSrc=null; toast("Fonte aplicada",`${m.connector} · ${m.symbol} · ${m.timeframe}`); }
+  catch(e){ toast("Não foi possível trocar",e.message,"critical"); }
+  finally{ $("#applySrc").disabled=false; $("#applySrc").textContent="Aplicar"; }
+};
+
+/* ---------------- WebSocket ---------------- */
+let ws, wsRetry=1000;
+function connect(){
+  ws=new WebSocket((location.protocol==="https:"?"wss://":"ws://")+location.host+"/ws");
+  ws.onopen=()=>{ wsRetry=1000; };
+  ws.onclose=()=>{ $("#connBadge").className="badge dot red"; $("#connBadge").textContent="servidor desconectado"; setTimeout(connect,wsRetry); wsRetry=Math.min(wsRetry*2,10000); };
+  ws.onmessage=ev=>{ const m=JSON.parse(ev.data); (H[m.type]||(()=>{}))(m); };
+}
+const H={
+  snapshot(m){
+    ST.symbols=m.symbols; ST.setups=m.setups; ST.tfs=m.timeframes;
+    $("#tfSeg").innerHTML=m.timeframes.map(t=>`<button data-tf="${t}">${t}</button>`).join("");
+    $$("#tfSeg button").forEach(b=>b.onclick=()=>$$("#tfSeg button").forEach(x=>x.classList.toggle("active",x===b)));
+    renderMarket(m.market); setCandles(m.candles); setPrice(m.market.last_price);
+    ST.signals=[]; ST.sigMarkers=[]; [...m.signals].reverse().forEach(s=>addSignal(s,true)); renderSignals();
+    if(m.analysis&&m.analysis.ready){ renderAnalysis({...m.analysis,series:null}); }
+    if(m.pareceres&&m.pareceres.length) renderParecer(m.pareceres[0]);
+    ST.alerts=[]; [...(m.alerts||[])].reverse().forEach(a=>onAlert(a,true));
+    renderPortfolio(m.portfolio); refreshMarkers(); renderSetupChecks();
+    chart.timeScale().scrollToRealTime();
+  },
+  candles(m){ m.candles.forEach(updateCandle); setPrice(m.price); $("#tickBadge").textContent=(m.ticks||0).toLocaleString("pt-BR")+" ticks"; },
+  analysis(m){ renderAnalysis(m); },
+  signal(m){ addSignal(m.signal); },
+  parecer(m){ renderParecer(m.parecer); },
+  alert(m){ onAlert(m); },
+  portfolio(m){ renderPortfolio(m.portfolio); },
+  status(m){ renderMarket(m.market); },
+  library(m){ renderBooks(m.books,m.status); },
+  pong(){},
+};
+connect();
+setInterval(()=>{ if(ws&&ws.readyState===1) ws.send("ping"); },20000);
+
+/* ---------------- Backtesting ---------------- */
+let btChart,btCandles,eqChart,eqSeries,lastBt=null;
+function renderSetupChecks(){
+  if($("#btSetups").children.length) return;
+  $("#btSetups").innerHTML=ST.setups.map(s=>`<label class="check" title="${esc(s.descricao)}"><input type="checkbox" value="${s.key}" checked> <span><b>${esc(s.key)}</b><br><span class="muted" style="font-size:12px">${esc(s.nome)}</span></span></label>`).join("");
+}
+function ensureBtCharts(){
+  if(btChart) return;
+  btChart=baseChart($("#btChart"),{timeScale:{borderColor:C.line,timeVisible:true,secondsVisible:false}});
+  btCandles=btChart.addCandlestickSeries({upColor:C.ok,downColor:C.bad,borderUpColor:C.ok,borderDownColor:C.bad,wickUpColor:C.ok,wickDownColor:C.bad});
+  eqChart=baseChart($("#eqChart"),{timeScale:{borderColor:C.line,timeVisible:true,secondsVisible:false}});
+  eqSeries=eqChart.addAreaSeries({lineColor:C.blue,topColor:"rgba(58,168,255,.35)",bottomColor:"rgba(58,168,255,0)",lineWidth:2});
+}
+$("#btSrc").onchange=e=>{ const l=ST.symbols[e.target.value]||[]; if(l.length) $("#btSym").value=l[0]; };
+$("#runBt").onclick=async()=>{
+  ensureBtCharts();
+  const setups=$$("#btSetups input:checked").map(i=>i.value); if(!setups.length) return toast("Escolha ao menos um setup","","critical");
+  const body={source:$("#btSrc").value,exchange:$("#btEx").value,symbol:$("#btSym").value.trim(),timeframe:$("#btTf").value,days:parseFloat($("#btDays").value),
+    setups,rr:+$("#btRR").value,initial_capital:+$("#btCap").value,risk_pct:+$("#btRisk").value,fee_pct:+$("#btFee").value,
+    max_bars_in_trade:+$("#btBars").value,min_score:+$("#btMin").value,use_weights:$("#btW").value==="true"};
+  $("#runBt").disabled=true; $("#runBt").textContent="Baixando histórico e simulando…"; $("#btInfo").textContent="";
+  try{
+    const r=await api("/api/backtest",{method:"POST",body:JSON.stringify(body)}); lastBt=r; renderBacktest(r);
+    $("#learnBt").disabled=!r.trades.length;
+  }catch(e){ toast("Backtest falhou",e.message,"critical"); }
+  finally{ $("#runBt").disabled=false; $("#runBt").textContent="Rodar Backtest"; }
+};
+function renderBacktest(r){
+  const m=r.metrics;
+  $("#btOrigin").textContent=r.origin; $("#btOrigin").className="badge "+(String(r.origin).startsWith("simulador")?"warn":"blue");
+  $("#btInfo").textContent=`${r.n_candles.toLocaleString("pt-BR")} velas · ${r.elapsed_s}s`;
+  const pf=m.profit_factor==null?"—":m.profit_factor>=999?"∞":fmt(m.profit_factor,2);
+  const cards=[["Taxa de acerto",fmt(m.win_rate,1)+"%",m.win_rate>=50?"ok":""],["Fator de lucro",pf,m.profit_factor>1?"ok":"bad"],
+    ["Resultado",money(m.net_profit),m.net_profit>=0?"ok":"bad"],["Retorno",fmt(m.return_pct,2)+"%",m.return_pct>=0?"ok":"bad"],
+    ["Drawdown máx.",fmt(m.max_drawdown_pct,2)+"%","bad"],["Trades",m.total_trades,""],["Payoff",m.payoff==null?"—":fmt(m.payoff,2),""],
+    ["Expectativa/trade",money(m.expectancy),m.expectancy>=0?"ok":"bad"],["R médio",fmt(m.avg_r,2),m.avg_r>=0?"ok":"bad"],
+    ["Perdas seguidas",m.max_consecutive_losses,""],["Maior gain",money(m.largest_win),"ok"],["Maior loss",money(m.largest_loss),"bad"]];
+  $("#btMetrics").innerHTML=cards.map(([k,v,c])=>`<div class="metric"><span>${k}</span><b class="${c}">${v}</b></div>`).join("");
+  btCandles.setData(r.candles.map(c=>({...c,time:lt(c.time)})));
+  btCandles.setMarkers(r.markers.map(x=>({...x,time:lt(x.time)})));
+  btChart.timeScale().fitContent();
+  eqSeries.setData(r.equity.map(p=>({time:lt(p.time),value:p.value}))); eqChart.timeScale().fitContent();
+  $("#btBySetup").innerHTML=r.by_setup.map(s=>`<tr><td><b>${esc(s.setup)}</b> <span class="muted">${esc(s.nome)}</span></td><td class="num">${s.trades}</td><td class="num">${fmt(s.win_rate,1)}%</td>
+    <td class="num">${s.profit_factor==null?"—":s.profit_factor>=999?"∞":fmt(s.profit_factor,2)}</td><td class="num">${fmt(s.avg_r,2)}</td><td class="num ${s.net>=0?"ok":"bad"}">${money(s.net)}</td></tr>`).join("");
+  $("#btTrades").innerHTML=r.trades.length?r.trades.slice(-400).reverse().map(t=>`<tr><td class="mono">${dmyhm(t.entry_time)}</td><td>${esc(t.setup)}</td><td class="${t.direction==="buy"?"ok":"bad"}">${t.direction==="buy"?"compra":"venda"}</td>
+    <td class="num">${fmt(t.entry)}</td><td class="num">${fmt(t.exit)}</td><td class="num">${fmt(t.pnl_r,2)}</td><td class="num ${t.pnl>=0?"ok":"bad"}">${money(t.pnl)}</td><td>${esc(t.exit_reason)}</td></tr>`).join(""):'<tr><td colspan="8" class="empty">Nenhum trade no período.</td></tr>';
+}
+$("#learnBt").onclick=async()=>{ try{ const r=await api("/api/brain/learn_backtest",{method:"POST"}); toast("Cérebro atualizado",`${r.imported} trades importados (peso reduzido por serem de backtest)`); $("#learnBt").disabled=true; }catch(e){ toast("Erro",e.message,"critical"); } };
+
+/* ---------------- Biblioteca & Cérebro ---------------- */
+async function loadBooks(){ try{ const r=await api("/api/books"); renderBooks(r.books,r.status.library); renderBrainBadges(r.status); }catch(e){} }
+function renderBooks(books,status){
+  const stCls={indexado:"ok",erro:"red","na fila":"muted",lendo:"blue",indexando:"blue"};
+  $("#bookList").innerHTML=books.length?books.map(b=>`<div class="book"><svg class="i" viewBox="0 0 24 24" style="width:22px;height:22px;color:var(--red);flex:none"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+    <div class="bt"><b title="${esc(b.filename)}">${esc(b.title)}</b><span class="muted" style="font-size:12px">${b.pages||0} pág. · ${b.chunks||0} trechos · ${fmt((b.size||0)/1048576,1)} MB${b.embedded_with?" · vetorizado":""}${b.error?" · "+esc(b.error):""}</span></div>
+    <span class="badge ${stCls[b.status]||"muted"}">${esc(b.status)}</span><button class="btn sm danger" data-del="${b.id}">Apagar</button></div>`).join(""):'<div class="empty">Nenhum livro ainda.</div>';
+  $$("[data-del]").forEach(btn=>armDanger(btn,async()=>{ try{ await api("/api/books/"+btn.dataset.del,{method:"DELETE"}); loadBooks(); }catch(e){ toast("Erro",e.message,"critical"); } }));
+  if(status&&status.books!==undefined) renderLibStatus(status);
+}
+function renderLibStatus(s){
+  $("#brainStatus").innerHTML=`<span class="badge ${s.semantic?"ok":"warn"} dot">${s.loading?"carregando modelo…":s.semantic?"busca semântica: "+esc(s.embed_backend):"busca semântica off (só BM25)"}</span>
+    <span class="badge blue">${s.books} livros · ${s.chunks} trechos</span>`;
+}
+function renderBrainBadges(st){
+  if(st.library) renderLibStatus(st.library);
+  const o=st.ollama; $("#engineBadge").className="badge "+(o.chat_ready?"ok":"muted"); $("#engineBadge").textContent=o.chat_ready?"Ollama · "+o.chat_model:"modo extrativo (sem LLM)";
+}
+async function loadBrainStatus(){ try{ const st=await api("/api/brain/status"); renderBrainBadges(st);
+  $("#olUrl").value=st.ollama.url; $("#olChat").value=st.ollama.chat_model; $("#olEmb").value=st.ollama.embed_model;
+  $("#olInfo").textContent=st.ollama.online?`online · modelos: ${st.ollama.models.join(", ")||"nenhum baixado"}`:"Ollama não está rodando (o chat usa o modo extrativo)"; }catch(e){} }
+async function upload(files){
+  const fd=new FormData(); [...files].forEach(f=>fd.append("files",f));
+  try{ const r=await api("/api/books/upload",{method:"POST",body:fd}); r.files.forEach(f=>toast(f.ok?"Livro recebido":"Arquivo recusado",f.ok?`${f.file} — indexando…`:`${f.file}: ${f.error}`,f.ok?"":"critical")); loadBooks(); }
+  catch(e){ toast("Upload falhou",e.message,"critical"); }
+}
+const drop=$("#drop");
+$("#fileIn").onchange=e=>{ if(e.target.files.length) upload(e.target.files); e.target.value=""; };
+["dragenter","dragover"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault(); drop.classList.add("over");}));
+["dragleave","drop"].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault(); drop.classList.remove("over");}));
+drop.addEventListener("drop",e=>{ if(e.dataTransfer.files.length) upload(e.dataTransfer.files); });
+$("#reindexBtn").onclick=async()=>{ await api("/api/books/reindex",{method:"POST"}); toast("Reindexando","os livros serão processados de novo"); };
+$("#askForm").onsubmit=async e=>{
+  e.preventDefault(); const q=$("#askIn").value.trim(); if(!q) return; $("#askIn").value="";
+  const chat=$("#chat"); chat.insertAdjacentHTML("beforeend",`<div class="msg me">${esc(q)}</div>`);
+  const wait=document.createElement("div"); wait.className="msg bot"; wait.textContent="Consultando os livros…"; chat.appendChild(wait); chat.scrollTop=chat.scrollHeight;
+  try{ const r=await api("/api/brain/ask",{method:"POST",body:JSON.stringify({question:q})});
+    const src=(r.sources||[]).map(s=>`<p><b>${esc(s.title)}</b>, p.${esc(s.page)}: ${esc(s.text.slice(0,400))}…</p>`).join("");
+    wait.innerHTML=`${esc(r.answer)}${src?`<details><summary>Trechos usados (${r.sources.length}) · ${esc(r.engine)}</summary>${src}</details>`:""}`;
+  }catch(err){ wait.textContent="Erro: "+err.message; }
+  chat.scrollTop=chat.scrollHeight;
+};
+async function loadInsights(){
+  try{ const r=await api("/api/brain/insights");
+    $("#learnList").innerHTML=r.learnings.map(l=>`<li>${esc(l)}</li>`).join("");
+    $("#weightBody").innerHTML=r.setups.map(s=>`<tr><td><b>${esc(s.setup)}</b></td><td class="num">${s.n}</td><td class="num">${s.win_rate==null?"—":fmt(s.win_rate,1)+"%"}</td>
+      <td class="num">${s.profit_factor==null?"—":fmt(s.profit_factor,2)}</td><td class="num">${s.avg_r==null?"—":fmt(s.avg_r,2)}</td>
+      <td class="num ${s.weight>1.05?"ok":s.weight<0.95?"bad":""}"><b>${fmt(s.weight,2)}</b></td><td class="mono">${[...s.last].map(c=>`<span class="${c==="G"?"ok":"bad"}">${c}</span>`).join("")}</td></tr>`).join("");
+  }catch(e){}
+}
+async function loadJournal(){
+  try{ const r=await api("/api/trades?limit=200");
+    $("#journalBody").innerHTML=r.trades.length?r.trades.map(t=>`<tr><td class="mono">${dmyhm(t.opened_at)}</td><td>${esc(t.symbol)}</td><td>${esc(t.setup)}</td><td class="${t.direction==="buy"?"ok":"bad"}">${t.direction==="buy"?"compra":"venda"}</td>
+      <td>${esc((t.regime||"—").replace("_"," "))}</td><td class="num">${t.pnl_r==null?"—":fmt(t.pnl_r,2)}</td><td class="num ${t.pnl>=0?"ok":"bad"}">${t.pnl==null?"aberta":money(t.pnl)}</td><td>${esc(t.exit_reason||"—")}</td></tr>`).join(""):'<tr><td colspan="8" class="empty">Nenhum trade registrado ainda.</td></tr>';
+  }catch(e){}
+}
+$("#refreshInsights").onclick=()=>{ loadInsights(); loadJournal(); };
+armDanger($("#clearBtTrades"),async()=>{ const r=await api("/api/brain/clear_backtest",{method:"POST"}); toast("Pronto",`${r.deleted} trades de backtest removidos`); loadInsights(); });
+
+/* ---------------- Configurações ---------------- */
+const MODE_HELP={manual:"Você decide tudo pela boleta. Os sinais só geram alertas.",
+  semi:"Cada sinal com score acima do mínimo vira um pedido de confirmação no Terminal. Nada entra sem o seu clique.",
+  auto:"Sinais acima do score mínimo entram sozinhos, sempre dentro das travas. Sempre em paper trading nesta edição educacional."};
+function fillRiskForm(cfg){
+  $$("[data-cfg]").forEach(el=>{ const v=cfg[el.dataset.cfg]; if(v===undefined) return; el.value=typeof v==="boolean"?String(v):v; });
+  $$("#modeSeg button").forEach(b=>b.classList.toggle("active",b.dataset.mode===cfg.mode)); $("#modeHelp").textContent=MODE_HELP[cfg.mode];
+}
+function readRiskForm(){ const o={}; $$("[data-cfg]").forEach(el=>{ o[el.dataset.cfg]=el.tagName==="SELECT"?(el.value==="true"?true:el.value==="false"?false:el.value):parseFloat(el.value); }); return o; }
+async function saveRisk(extra={}){ try{ await api("/api/risk",{method:"POST",body:JSON.stringify({...readRiskForm(),...extra})}); toast("Configurações salvas",""); }catch(e){ toast("Erro",e.message,"critical"); } }
+$("#saveRisk").onclick=()=>saveRisk();
+$$("[data-cfg]").forEach(el=>{ if(el.tagName==="SELECT") el.onchange=()=>saveRisk(); });
+$$("#modeSeg button").forEach(b=>b.onclick=()=>saveRisk({mode:b.dataset.mode}));
+armDanger($("#resetPaper"),async()=>{ try{ await api("/api/paper/reset",{method:"POST"}); toast("Carteira reiniciada",""); }catch(e){ toast("Erro",e.message,"critical"); } });
+$("#unlockBtn").onclick=async()=>{ await api("/api/unlock",{method:"POST"}); toast("Desbloqueado","use com responsabilidade"); };
+$("#saveKeys").onclick=async()=>{ const r=await api("/api/keys",{method:"POST",body:JSON.stringify({api_key:$("#apiKey").value,secret:$("#apiSecret").value})}); $("#apiKey").value=""; $("#apiSecret").value=""; toast("Chaves",r.msg); };
+armDanger($("#liveOn"),async()=>{ try{ await api("/api/live",{method:"POST",body:JSON.stringify({enable:true,phrase:$("#livePhrase").value})}); $("#livePhrase").value=""; }catch(e){ toast("Modo real não ligado",e.message,"critical"); } });
+$("#liveOff").onclick=async()=>{ await api("/api/live",{method:"POST",body:JSON.stringify({enable:false})}); };
+$("#saveOllama").onclick=async()=>{ try{ await api("/api/ollama",{method:"POST",body:JSON.stringify({url:$("#olUrl").value.trim(),chat_model:$("#olChat").value.trim(),embed_model:$("#olEmb").value.trim()})}); loadBrainStatus(); toast("Ollama","configuração salva"); }catch(e){ toast("Erro",e.message,"critical"); } };
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+# BugQuant — dependências testadas no Windows 11 (Python 3.12; também roda no 3.11)
+# Instale com:  pip install -r requirements.txt
+# Obs.: as versões atuais destas bibliotecas não suportam mais o Python 3.10.
+
+# --- Servidor web + tempo real ---
+fastapi==0.166.0
+uvicorn[standard]==0.56.0
+python-multipart==0.0.34
+websockets==17.4
+httpx==0.29.0
+
+# --- Dados e cálculo ---
+numpy==2.5.5 ; python_version >= "3.12"
+numpy>=2.2,<2.5 ; python_version < "3.12"
+pandas==3.1.2
+
+# --- Leitura de cotações (edição educacional: sem ordens, sem chaves) ---
+# ccxt: somente dados públicos. MetaTrader5: somente leitura de cotações do terminal local.
+ccxt==4.5.97
+MetaTrader5==5.0.6231 ; sys_platform == "win32"
+
+# --- Cérebro / biblioteca de livros (RAG offline) ---
+pypdf==7.3.1
+chromadb==1.5.9
+sentence-transformers==6.3.0
+torch==2.15.0

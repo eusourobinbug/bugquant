@@ -1,0 +1,34 @@
+# Ambiente e gerados
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Dados locais do usuário — NUNCA versionar
+config.json
+trades_memory.db
+trades_memory.db-shm
+trades_memory.db-wal
+brain_data/
+livros_financas/
+*.db
+*.sqlite3
+
+# Livros e documentos pessoais
+*.pdf
+*.epub
+
+# Segredos e ambiente local
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Registros e sistema
+*.log
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
